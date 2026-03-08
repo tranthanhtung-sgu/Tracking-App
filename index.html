@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Device Live Location</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #050816;
+      color: #f5f5f5;
+    }
+    #map {
+      width: 100%;
+      height: calc(100% - 56px);
+    }
+    header {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      box-sizing: border-box;
+      background: #090c20;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    header h1 {
+      font-size: 16px;
+      margin: 0;
+    }
+    header span {
+      font-size: 12px;
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Device Live Location</h1>
+    <span id="status">Connecting…</span>
+  </header>
+  <div id="map"></div>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    // REST URL to your last location object in Firebase
+    const LOCATION_URL =
+      "https://trackingapp-f8312-default-rtdb.asia-southeast1.firebasedatabase.app/locations.json";
+
+    const statusEl = document.getElementById("status");
+
+    // Initial map
+    const map = L.map("map").setView([0, 0], 2);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+
+    let marker = null;
+
+    async function fetchLocation() {
+      try {
+        const res = await fetch(LOCATION_URL);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+
+        const data = await res.json();
+        if (!data || data.latitude == null || data.longitude == null) {
+          statusEl.textContent = "No location yet";
+          return;
+        }
+
+        const lat = data.latitude;
+        const lon = data.longitude;
+
+        if (!marker) {
+          marker = L.marker([lat, lon]).addTo(map);
+          map.setView([lat, lon], 16);
+        } else {
+          marker.setLatLng([lat, lon]);
+        }
+
+        const ts = data.timestamp ? new Date(data.timestamp) : null;
+        const tsText = ts ? ts.toLocaleString() : "unknown time";
+
+        marker.bindPopup(
+          `Lat: ${lat.toFixed(6)}<br>Lon: ${lon.toFixed(6)}<br>${tsText}`
+        );
+
+        statusEl.textContent = `Last update: ${tsText}`;
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "Error loading location";
+      }
+    }
+
+    // First load and poll every 5 seconds
+    fetchLocation();
+    setInterval(fetchLocation, 5000);
+  </script>
+</body>
+</html>
+
